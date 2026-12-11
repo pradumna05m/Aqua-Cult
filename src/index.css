@@ -1,0 +1,426 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Space Grotesk', 'Noto Sans Devanagari', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    color-scheme: dark;
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Core underwater glass primitives (guaranteed >= 4.5:1 contrast for #f2fbfd & #cfeaf0) */
+.glass-card {
+  background: linear-gradient(
+    155deg,
+    rgba(8, 44, 66, 0.72) 0%,
+    rgba(4, 28, 46, 0.78) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(120, 230, 238, 0.26);
+  border-radius: 18px;
+  box-shadow:
+    0 14px 36px rgba(2, 16, 28, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.dark .glass-card {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 16px 38px rgba(1, 10, 18, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.glass-subcard {
+  background: rgba(3, 24, 38, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.dark .glass-subcard {
+  background: rgba(3, 20, 34, 0.46);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.glass-input {
+  background: rgba(3, 24, 38, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f2fbfd;
+}
+
+.glass-input::placeholder {
+  color: rgba(207, 234, 240, 0.55);
+}
+
+.glass-input:focus {
+  outline: none;
+  border-color: #19d3da;
+  box-shadow: 0 0 0 2px rgba(25, 211, 218, 0.35);
+}
+
+.glass-modal {
+  background: linear-gradient(
+    165deg,
+    rgba(9, 49, 72, 0.92) 0%,
+    rgba(3, 24, 40, 0.96) 100%
+  );
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 24px 56px rgba(1, 10, 18, 0.65);
+}
+
+.btn-primary-aqua {
+  background: #19e0d0;
+  color: #021722;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25) inset, 0 10px 26px -6px rgba(25, 224, 208, 0.55);
+}
+
+.btn-primary-aqua:active {
+  transform: scale(0.98);
+}
+
+.btn-coral-fab {
+  border-radius: 20px;
+  background: linear-gradient(135deg, #ff7a59 0%, #ff4d4d 100%);
+  color: #ffffff;
+  box-shadow: 0 12px 26px -4px rgba(255, 93, 93, 0.55);
+}
+
+/* Compositor-only (transform + opacity) underwater animations */
+@keyframes waveDrift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-25%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes waveDriftReverse {
+  0% {
+    transform: translate3d(-25%, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-25%, 0, 0);
+  }
+}
+
+@keyframes iconWaveLoop {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes bubbleRise {
+  0% {
+    transform: translate3d(0, 24px, 0) scale(0.85);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  80% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translate3d(0, -104px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes deepBubbleRise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.8);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.42;
+  }
+  82% {
+    opacity: 0.28;
+  }
+  100% {
+    transform: translate3d(10px, -110vh, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes raySway {
+  0% {
+    transform: translate3d(-2%, 0, 0) rotate(-14deg) scaleY(1);
+    opacity: 0.06;
+  }
+  50% {
+    transform: translate3d(3%, 0, 0) rotate(-9deg) scaleY(1.04);
+    opacity: 0.1;
+  }
+  100% {
+    transform: translate3d(-2%, 0, 0) rotate(-14deg) scaleY(1);
+    opacity: 0.06;
+  }
+}
+
+@keyframes causticDriftA {
+  0% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(7%, 5%, 0) scale(1.08);
+    opacity: 0.32;
+  }
+  100% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+    opacity: 0.22;
+  }
+}
+
+@keyframes causticDriftB {
+  0% {
+    transform: translate3d(6%, 4%, 0) scale(1.05);
+    opacity: 0.24;
+  }
+  50% {
+    transform: translate3d(-7%, -5%, 0) scale(0.96);
+    opacity: 0.16;
+  }
+  100% {
+    transform: translate3d(6%, 4%, 0) scale(1.05);
+    opacity: 0.24;
+  }
+}
+
+@keyframes swimRight {
+  0% {
+    transform: translate3d(-16vw, 0, 0);
+  }
+  50% {
+    transform: translate3d(52vw, -12px, 0);
+  }
+  100% {
+    transform: translate3d(118vw, 4px, 0);
+  }
+}
+
+@keyframes swimLeft {
+  0% {
+    transform: translate3d(116vw, 0, 0) scaleX(-1);
+  }
+  50% {
+    transform: translate3d(48vw, 10px, 0) scaleX(-1);
+  }
+  100% {
+    transform: translate3d(-18vw, -4px, 0) scaleX(-1);
+  }
+}
+
+@keyframes seaweedSway {
+  0% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4.5deg);
+  }
+  100% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes fishDartAway {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  28% {
+    transform: translate3d(42px, -16px, 0) scale(1.06);
+  }
+  65% {
+    transform: translate3d(58px, -10px, 0) scale(0.98);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes tapBubblePop {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.5);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(0, -46px, 0) scale(1.25);
+    opacity: 0;
+  }
+}
+
+@keyframes fadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pulseSoft {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
+}
+
+.animate-wave-slow {
+  animation: waveDrift 8s ease-in-out infinite;
+}
+
+.animate-wave-slow-reverse {
+  animation: waveDriftReverse 8s ease-in-out infinite;
+}
+
+.animate-icon-wave {
+  animation: iconWaveLoop 3.4s linear infinite;
+}
+
+.animate-bubble {
+  animation: bubbleRise 7s ease-in-out infinite;
+}
+
+.animate-deep-bubble {
+  animation: deepBubbleRise 14s linear infinite;
+}
+
+.animate-ray-sway {
+  animation: raySway 11s ease-in-out infinite;
+}
+
+.animate-caustic-a {
+  animation: causticDriftA 14s ease-in-out infinite;
+}
+
+.animate-caustic-b {
+  animation: causticDriftB 18s ease-in-out infinite;
+}
+
+.animate-swim-right {
+  animation: swimRight 28s linear infinite;
+}
+
+.animate-swim-left {
+  animation: swimLeft 34s linear infinite;
+}
+
+.animate-seaweed {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: seaweedSway 5.5s ease-in-out infinite;
+}
+
+.animate-fish-dart {
+  animation: fishDartAway 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-tap-bubble {
+  animation: tapBubblePop 750ms ease-out forwards;
+}
+
+.animate-enter {
+  animation: fadeSlideUp 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Staggered child fade + slide-up transitions */
+.stagger-children > * {
+  animation: fadeSlideUp 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-children > *:nth-child(2) { animation-delay: 45ms; }
+.stagger-children > *:nth-child(3) { animation-delay: 90ms; }
+.stagger-children > *:nth-child(4) { animation-delay: 135ms; }
+.stagger-children > *:nth-child(5) { animation-delay: 180ms; }
+.stagger-children > *:nth-child(6) { animation-delay: 225ms; }
+.stagger-children > *:nth-child(7) { animation-delay: 270ms; }
+.stagger-children > *:nth-child(8) { animation-delay: 315ms; }
+
+.skeleton-shimmer {
+  background: rgba(255, 255, 255, 0.14);
+  animation: pulseSoft 1.4s ease-in-out infinite;
+}
+
+/* Pause all animations when browser tab is hidden */
+html.tab-hidden *,
+html.tab-hidden *::before,
+html.tab-hidden *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wave-slow,
+  .animate-wave-slow-reverse,
+  .animate-icon-wave,
+  .animate-bubble,
+  .animate-deep-bubble,
+  .animate-ray-sway,
+  .animate-caustic-a,
+  .animate-caustic-b,
+  .animate-swim-right,
+  .animate-swim-left,
+  .animate-seaweed,
+  .animate-fish-dart,
+  .animate-tap-bubble,
+  .animate-enter,
+  .stagger-children > *,
+  .skeleton-shimmer {
+    animation: none !important;
+    transition: none !important;
+  }
+}

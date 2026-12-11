@@ -1,0 +1,6 @@
+{
+  "name": "Aqua-Cult",
+  "description": "Ammonia early-warning tool for small fish and shrimp farmers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
