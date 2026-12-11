@@ -1,3 +1,4 @@
+
 export type Language = 'en' | 'hi' | 'kn';
 
 export type ThemeMode = 'light' | 'dark';
@@ -25,7 +26,7 @@ export type PondStage = 'growing' | 'preparing';
 export type HomeMode = 'monitor' | 'culture';
 
 export interface FeedLogEntry {
-  date: string; // YYYY-MM-DD
+  date: string;
   kg: number;
   animalCount: number;
   avgWeightG: number;
@@ -56,18 +57,25 @@ export type CulturedSpeciesId =
 export interface LocalAccount {
   fullName: string;
   mobile: string;
-  pinSalt: string;
-  pinHash: string;
+
+  // New reusable password credentials
+  passwordSalt?: string;
+  passwordHash?: string;
+
+  // Legacy PIN credentials retained for existing accounts
+  pinSalt?: string;
+  pinHash?: string;
+
   createdAt: number;
 }
 
 export interface Reading {
-  tan: number;   // Total Ammonia Nitrogen (mg/L)
-  ph: number;    // pH (0 - 14)
-  temp: number;  // Temperature (°C)
-  nh3: number;   // Calculated toxic NH3 (mg/L)
-  trend: number; // 6-hour NH3 trend (mg/L)
-  time: number;  // Unix timestamp in ms
+  tan: number;
+  ph: number;
+  temp: number;
+  nh3: number;
+  trend: number;
+  time: number;
 }
 
 export interface StoredReading extends Reading {
@@ -88,7 +96,7 @@ export interface Pond {
   pondSize?: number;
   pondSizeUnit?: PondSizeUnit;
   stage?: PondStage;
-  stockingDate?: string; // YYYY-MM-DD
+  stockingDate?: string;
   animalCount?: number;
   state?: string;
   district?: string;

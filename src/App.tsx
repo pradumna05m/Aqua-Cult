@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import type {
@@ -26,6 +27,7 @@ import {
   type TrainedForest,
 } from './utils/randomForest';
 import {
+  loadAccountData,
   loadAppData,
   resetAllAppData,
   saveAppData,
@@ -100,7 +102,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Train the 30-tree Random Forest asynchronously without blocking the UI
+  // Train the 30-tree Random Forest asynchronously without blocking the UI.
   useEffect(() => {
     const cancel = trainRandomForestAsync((trained) => {
       setForest(trained);
@@ -108,7 +110,7 @@ export default function App() {
     return cancel;
   }, []);
 
-  // Sync dark mode class on <html>
+  // Sync dark mode class on <html>.
   useEffect(() => {
     const root = document.documentElement;
     if (appData.settings.theme === 'dark') {
@@ -118,7 +120,7 @@ export default function App() {
     }
   }, [appData.settings.theme]);
 
-  // Pause CSS animations when browser tab is hidden
+  // Pause CSS animations when browser tab is hidden.
   useEffect(() => {
     const syncVisibility = () => {
       document.documentElement.classList.toggle('tab-hidden', document.hidden);
@@ -130,7 +132,7 @@ export default function App() {
     };
   }, []);
 
-  // Unified state update + immediate persistence to localStorage ("aquacult.v2")
+  // Unified state update + immediate persistence.
   const commitAppData = (
     updater: (prev: AppData) => AppData,
     showToast = false
@@ -200,6 +202,7 @@ export default function App() {
       appData.ponds.find(
         (p) => p.latitude !== undefined || p.locationLabel || p.district || p.state
       );
+
     if (ref) {
       return {
         state: ref.state,
@@ -212,6 +215,7 @@ export default function App() {
         lastWeatherAt: ref.lastWeatherAt,
       };
     }
+
     if (appData.profile.state || appData.profile.district || appData.profile.village) {
       return {
         state: appData.profile.state,
@@ -220,6 +224,7 @@ export default function App() {
         locationLabel: appData.profile.location,
       };
     }
+
     return null;
   }, [appData.ponds, appData.profile]);
 
@@ -283,50 +288,108 @@ export default function App() {
     }));
   };
 
+  // Create an account and load only that account's data.
   const handleAccountCreated = (account: LocalAccount) => {
-    commitAppData(
-      (prev) => {
-        const remaining = prev.accounts.filter((a) => a.mobile !== account.mobile);
-        return {
-          ...prev,
-          accounts: [...remaining, account],
-          activeMobile: account.mobile,
-          settings: { ...prev.settings, introSeen: true },
-          profile: {
-            ...prev.profile,
-            farmerName: account.fullName,
-            mobile: account.mobile,
-          },
-        };
-      },
-      true
-    );
-  };
+    const accounts = [
+      ...appData.accounts.filter((a) => a.mobile !== account.mobile),
+      account,
+    ];
 
-  const handleSignedIn = (account: LocalAccount): boolean => {
-    const shouldStayInSetup =
-      !appData.settings.farmSetupCompleted || appData.ponds.length === 0;
-    commitAppData((prev) => ({
-      ...prev,
+    const base: AppData = {
+      ...appData,
+      accounts,
+    };
+
+    const loaded = loadAccountData(account.mobile, base);
+
+    const next = syncDerivedState({
+      ...loaded,
+      accounts,
       activeMobile: account.mobile,
-      settings: { ...prev.settings, introSeen: true },
       profile: {
-        ...prev.profile,
-        farmerName: prev.profile.farmerName || account.fullName,
+        ...loaded.profile,
+        farmerName: account.fullName,
         mobile: account.mobile,
       },
-    }));
+      settings: {
+        ...loaded.settings,
+        introSeen: true,
+      },
+    });
+
+    setAppData(next);
+    saveAppData(next);
+
+    setReadingPondId(next.ponds[0]?.id ?? '');
+    setCulturePondId(
+      next.ponds.find((p) => p.stage === 'preparing')?.id ??
+      next.ponds[0]?.id ??
+      ''
+    );
+
+    setCheckResult(null);
+    setDetailPondId(null);
+    setActiveTab('home');
+    showSavedToast();
+  };
+
+  // Sign in by loading the selected account's own saved snapshot.
+  const handleSignedIn = (account: LocalAccount): boolean => {
+    const loaded = loadAccountData(account.mobile, appData);
+
+    const next = syncDerivedState({
+      ...loaded,
+      activeMobile: account.mobile,
+      profile: {
+        ...loaded.profile,
+        farmerName: loaded.profile.farmerName || account.fullName,
+        mobile: account.mobile,
+      },
+      settings: {
+        ...loaded.settings,
+        introSeen: true,
+      },
+    });
+
+    const shouldStayInSetup =
+      !next.settings.farmSetupCompleted || next.ponds.length === 0;
+
+    setAppData(next);
+    saveAppData(next);
+
+    setReadingPondId(next.ponds[0]?.id ?? '');
+    setCulturePondId(
+      next.ponds.find((p) => p.stage === 'preparing')?.id ??
+      next.ponds[0]?.id ??
+      ''
+    );
+
+    setCheckResult(null);
+    setDetailPondId(null);
+    setStockingPondId(null);
+    setActiveTab('home');
+
     return shouldStayInSetup;
   };
 
+  // Save the current account before signing out.
   const handleSignOut = () => {
     setIsEditingFarmSetup(false);
     setCheckResult(null);
+    setDetailPondId(null);
+    setStockingPondId(null);
     setActiveTab('home');
-    commitAppData((prev) => ({
-      ...prev,
+
+    // Persist the signed-in account's snapshot first.
+    saveAppData(appData);
+
+    const signedOut: AppData = {
+      ...appData,
       activeMobile: null,
-    }));
+    };
+
+    setAppData(signedOut);
+    saveAppData(signedOut);
   };
 
   const handleFarmSetupStepChange = (updates: {
@@ -356,9 +419,11 @@ export default function App() {
     firstPond?: AddPondInput;
   }) => {
     let createdPondId: string | null = null;
+
     commitAppData(
       (prev) => {
         let nextPonds = prev.ponds;
+
         if (updates.firstPond) {
           const fp = updates.firstPond;
           const newPond: Pond = {
@@ -382,6 +447,7 @@ export default function App() {
             lastWeatherAt: fp.lastWeatherAt,
             readings: [],
           };
+
           createdPondId = newPond.id;
           nextPonds = [newPond, ...prev.ponds];
         }
@@ -411,10 +477,12 @@ export default function App() {
       },
       true
     );
+
     if (createdPondId) {
       setReadingPondId(createdPondId);
       setCulturePondId(createdPondId);
     }
+
     setIsEditingFarmSetup(false);
     setIsFirstPondPrompt(false);
     setCheckResult(null);
@@ -453,6 +521,7 @@ export default function App() {
         }),
         true
       );
+
       setEditingPondId(null);
       setIsFirstPondPrompt(false);
       return;
@@ -479,6 +548,7 @@ export default function App() {
       lastWeatherAt: input.lastWeatherAt,
       readings: [],
     };
+
     commitAppData(
       (prev) => ({
         ...prev,
@@ -486,15 +556,15 @@ export default function App() {
       }),
       true
     );
+
     setIsFirstPondPrompt(false);
     setReadingPondId(newPond.id);
+
     if (newPond.stage === 'preparing') {
       setCulturePondId(newPond.id);
     }
+
     setCheckResult(null);
-    if (activeTab === 'reading') {
-      setActiveTab('reading');
-    }
   };
 
   const handleChangeHomeMode = (homeMode: HomeMode) => {
@@ -549,6 +619,7 @@ export default function App() {
           if (p.id !== pondId) return p;
           const existing = p.feedLogs ?? [];
           const filtered = existing.filter((item) => item.date !== entry.date);
+
           return {
             ...p,
             feedLogs: [...filtered, entry].sort((a, b) =>
@@ -590,6 +661,7 @@ export default function App() {
       }),
       true
     );
+
     setStockingPondId(null);
     setReadingPondId(pondId);
   };
@@ -616,9 +688,11 @@ export default function App() {
     commitAppData(
       (prev) => {
         const remaining = prev.ponds.filter((p) => p.id !== pondId);
+
         if (readingPondId === pondId) {
           setReadingPondId(remaining[0]?.id ?? '');
         }
+
         return { ...prev, ponds: remaining };
       },
       true
@@ -653,6 +727,7 @@ export default function App() {
       }),
       true
     );
+
     setCheckResult(result);
   };
 
@@ -709,6 +784,7 @@ export default function App() {
     const freshSample = createSeedPonds();
     const userPonds = appData.ponds.filter((p) => !DEMO_POND_IDS.includes(p.id));
     const merged = [...userPonds, ...freshSample];
+
     commitAppData(
       (prev) => ({
         ...prev,
@@ -716,6 +792,7 @@ export default function App() {
       }),
       true
     );
+
     if (!readingPondId || !merged.some((p) => p.id === readingPondId)) {
       setReadingPondId(merged[0]?.id ?? '');
     }
@@ -723,6 +800,7 @@ export default function App() {
 
   const handleRemoveSamplePonds = () => {
     const userPonds = appData.ponds.filter((p) => !DEMO_POND_IDS.includes(p.id));
+
     commitAppData(
       (prev) => ({
         ...prev,
@@ -730,9 +808,11 @@ export default function App() {
       }),
       true
     );
+
     if (!userPonds.some((p) => p.id === readingPondId)) {
       setReadingPondId(userPonds[0]?.id ?? '');
     }
+
     if (detailPondId && DEMO_POND_IDS.includes(detailPondId)) {
       setDetailPondId(null);
     }
@@ -744,6 +824,7 @@ export default function App() {
     } else if (!readingPondId && appData.ponds[0]) {
       setReadingPondId(appData.ponds[0].id);
     }
+
     setCheckResult(null);
     setActiveTab('reading');
   };

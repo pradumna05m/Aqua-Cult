@@ -54,13 +54,24 @@ export function AccountGate({
       ? existingAccounts[0].mobile
       : ''
   );
-  const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const selectedAccount = existingAccounts.find(
+    (account) => account.mobile === normalizeMobile(mobile)
+  );
+
+  // Accounts created by the earlier password version remain supported.
+  const isLegacyPasswordAccount =
+    tab === 'signin' &&
+    !!selectedAccount?.passwordSalt &&
+    !!selectedAccount?.passwordHash &&
+    !(selectedAccount.pinSalt && selectedAccount.pinHash);
+
   const switchTab = (next: 'create' | 'signin') => {
     setTab(next);
-    setPassword('');
+    setPin('');
     setError('');
 
     if (next === 'signin' && !mobile && existingAccounts.length === 1) {
@@ -74,7 +85,7 @@ export function AccountGate({
     if (submitting) return;
 
     const cleanMobile = normalizeMobile(mobile);
-    const cleanPassword = password;
+    const cleanPin = pin;
 
     if (tab === 'create') {
       const trimmedName = fullName.trim();
@@ -89,17 +100,15 @@ export function AccountGate({
         return;
       }
 
-      if (cleanPassword.length < 8 || cleanPassword.length > 64) {
-        setError(t.account.errorPin);
+      if (!/^\d{4}$/.test(cleanPin)) {
+        setError('Please create a PIN containing exactly 4 digits.');
         return;
       }
 
-      const alreadyExists = existingAccounts.some(
-        (account) => account.mobile === cleanMobile
-      );
-
-      if (alreadyExists) {
-        setError('An account with this mobile number already exists. Please sign in.');
+      if (existingAccounts.some((acc) => acc.mobile === cleanMobile)) {
+        setError(
+          'An account already exists for this mobile number. Please sign in.'
+        );
         return;
       }
 
@@ -108,7 +117,7 @@ export function AccountGate({
 
       try {
         const pinSalt = generateSaltHex();
-        const pinHash = await hashPinSha256(cleanPassword, pinSalt);
+        const pinHash = await hashPinSha256(cleanPin, pinSalt);
 
         const account: LocalAccount = {
           fullName: trimmedName,
@@ -118,7 +127,7 @@ export function AccountGate({
           createdAt: Date.now(),
         };
 
-        setPassword('');
+        setPin('');
         onAccountCreated(account);
       } catch {
         setError(t.account.errorCrypto);
@@ -134,13 +143,17 @@ export function AccountGate({
       return;
     }
 
-    if (cleanPassword.length < 8 || cleanPassword.length > 64) {
-      setError('Please enter a password between 8 and 64 characters.');
+    if (!cleanPin) {
+      setError(
+        isLegacyPasswordAccount
+          ? 'Please enter your password.'
+          : 'Please enter your 4-digit PIN.'
+      );
       return;
     }
 
     const match = existingAccounts.find(
-      (account) => account.mobile === cleanMobile
+      (acc) => acc.mobile === cleanMobile
     );
 
     if (!match) {
@@ -152,19 +165,37 @@ export function AccountGate({
     setError('');
 
     try {
-      const ok = await verifyPinSha256(
-        cleanPassword,
-        match.pinSalt,
-        match.pinHash
-      );
+      let isValid = false;
 
-      if (!ok) {
-        setError(t.account.errorWrongPin);
-        setPassword('');
+      // Verify the original PIN for PIN-based accounts.
+      if (match.pinSalt && match.pinHash) {
+        if (!/^\d{4}$/.test(cleanPin)) {
+          setError('Your PIN must contain exactly 4 digits.');
+          return;
+        }
+
+        isValid = await verifyPinSha256(
+          cleanPin,
+          match.pinSalt,
+          match.pinHash
+        );
+      }
+      // Keep accounts created using the previous password version working.
+      else if (match.passwordSalt && match.passwordHash) {
+        isValid = await verifyPinSha256(
+          cleanPin,
+          match.passwordSalt,
+          match.passwordHash
+        );
+      }
+
+      if (!isValid) {
+        setError('Incorrect PIN or password. Please try again.');
+        setPin('');
         return;
       }
 
-      setPassword('');
+      setPin('');
       onSignedIn(match);
     } catch {
       setError(t.account.errorCrypto);
@@ -217,7 +248,9 @@ export function AccountGate({
 
         {tab === 'signin' && (
           <p className="text-xs text-[#cfeaf0] mt-1">
-            {t.account.signInSubtitle}
+            {isLegacyPasswordAccount
+              ? 'Sign in using your mobile number and existing password.'
+              : 'Sign in using your registered mobile number and 4-digit PIN.'}
           </p>
         )}
       </div>
@@ -233,7 +266,10 @@ export function AccountGate({
             </label>
 
             <div className="relative">
-              <User className="w-4 h-4 text-[#19d3da] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <User
+                className="w-4 h-4 text-[#19d3da] absolute left-3.5 top-1/2 -translate-y-1/2"
+                aria-hidden="true"
+              />
 
               <input
                 id="account-fullname"
@@ -260,7 +296,10 @@ export function AccountGate({
           </label>
 
           <div className="relative">
-            <Phone className="w-4 h-4 text-[#19d3da] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Phone
+              className="w-4 h-4 text-[#19d3da] absolute left-3.5 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
 
             <input
               id="account-mobile"
@@ -281,36 +320,62 @@ export function AccountGate({
 
         <div>
           <label
-            htmlFor="account-password"
+            htmlFor="account-pin"
             className="block text-sm font-semibold text-[#f2fbfd] mb-1.5"
           >
-            {tab === 'create' ? 'Create Password' : 'Password'}
+            {tab === 'create'
+              ? 'Create 4-digit PIN'
+              : isLegacyPasswordAccount
+                ? 'Password'
+                : '4-digit PIN'}
           </label>
 
           <div className="relative">
-            <Lock className="w-4 h-4 text-[#19d3da] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Lock
+              className="w-4 h-4 text-[#19d3da] absolute left-3.5 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
 
             <input
-              id="account-password"
+              id="account-pin"
               type="password"
+              inputMode={
+                tab === 'create' || !isLegacyPasswordAccount
+                  ? 'numeric'
+                  : 'text'
+              }
               autoComplete={
                 tab === 'create' ? 'new-password' : 'current-password'
               }
-              minLength={8}
-              maxLength={64}
-              value={password}
+              maxLength={
+                tab === 'create' || !isLegacyPasswordAccount ? 4 : 64
+              }
+              value={pin}
               onChange={(e) => {
-                setPassword(e.target.value);
+                const value =
+                  tab === 'create' || !isLegacyPasswordAccount
+                    ? e.target.value.replace(/\D/g, '').slice(0, 4)
+                    : e.target.value.slice(0, 64);
+
+                setPin(value);
                 if (error) setError('');
               }}
               placeholder={
                 tab === 'create'
-                  ? 'Create a password (8–64 characters)'
-                  : 'Enter your password'
+                  ? 'Create your 4-digit PIN'
+                  : isLegacyPasswordAccount
+                    ? 'Enter your existing password'
+                    : 'Enter your 4-digit PIN'
               }
-              className="w-full min-h-[48px] pl-10 pr-4 rounded-2xl glass-input text-sm"
+              className="w-full min-h-[48px] pl-10 pr-4 rounded-2xl glass-input text-sm tabular-nums"
             />
           </div>
+
+          {tab === 'create' && (
+            <p className="text-[11px] text-[#cfeaf0] mt-1.5">
+              Remember this PIN. You will use the same PIN whenever you sign in.
+            </p>
+          )}
         </div>
 
         {error && (
@@ -318,7 +383,10 @@ export function AccountGate({
             role="alert"
             className="rounded-2xl bg-[#ff5d5d]/16 border border-[#ff5d5d]/40 px-3.5 py-2.5 flex items-start gap-2 text-xs font-medium text-[#ffd4d4]"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#ff5d5d]" />
+            <AlertCircle
+              className="w-4 h-4 shrink-0 mt-0.5 text-[#ff5d5d]"
+              aria-hidden="true"
+            />
             <span>{error}</span>
           </div>
         )}
@@ -330,7 +398,7 @@ export function AccountGate({
               onClick={onBack}
               className="h-[56px] min-h-[56px] rounded-[18px] border border-white/22 bg-white/8 text-[#f2fbfd] text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-white/14 transition-all duration-150 active:scale-[0.97] cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>{backLabel ?? t.farmSetup.back}</span>
             </button>
 
@@ -344,7 +412,8 @@ export function AccountGate({
                   ? nextLabel ?? t.farmSetup.next
                   : t.account.signInButton}
               </span>
-              <ArrowRight className="w-4 h-4" />
+
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         ) : (
@@ -364,10 +433,11 @@ export function AccountGate({
         )}
 
         <p className="text-xs text-[#cfeaf0] flex items-center justify-center gap-1.5 text-center pt-1">
-          <ShieldCheck className="w-4 h-4 text-[#2ee6a6] shrink-0" />
-          <span>
-            Password is securely hashed before being stored.
-          </span>
+          <ShieldCheck
+            className="w-4 h-4 text-[#2ee6a6] shrink-0"
+            aria-hidden="true"
+          />
+          <span>{t.account.savedOnPhone}</span>
         </p>
       </form>
     </div>
